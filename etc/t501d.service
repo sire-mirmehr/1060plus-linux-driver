@@ -1,0 +1,14 @@
+[Unit]
+Description=T501 Graphics Tablet userspace driver (08f2:6811)
+Documentation=file:///usr/share/doc/t501/README.md
+After=systemd-udevd.service
+Wants=systemd-udevd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/t501d /etc/t501/t501.ini
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

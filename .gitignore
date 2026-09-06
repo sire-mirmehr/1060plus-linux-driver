@@ -1,0 +1,29 @@
+# build artifacts
+t501d
+t501-capture
+t501-test
+t501-emit-test
+*.o
+*.a
+
+# vendor driver archives & extracted payloads (large, redistributable binaries;
+# the Windows zip / macOS dmg / manual PDF stay out of git)
+*.zip
+*.dmg
+*.pdf
+*.exe
+win_driver/
+analysis/win_extracted/
+analysis/mac_extracted/
+analysis/mac_payload/
+analysis/mx002/
+analysis/mac/
+
+# usb captures and local scratch
+*.csv
+capture.csv
+
+# editor/os noise
+*.swp
+*~
+.directory

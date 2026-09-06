@@ -1,0 +1,8 @@
+# T501 tablet (08f2:6811) udev rules
+# The userspace driver (t501d, runs as root systemd service) claims both HID
+# interfaces itself; these rules only provide sane permissions for manual runs.
+
+KERNEL=="uinput", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput"
+
+# tablet mass-storage CD-ROM: silence constant probing noise
+SUBSYSTEM=="usb", ATTRS{idVendor}=="08f2", ATTRS{idProduct}=="6811", ATTR{bInterfaceClass}=="08", ENV{UDISKS_IGNORE}="1"
