@@ -25,6 +25,7 @@ typedef struct {
     int if_ctrl;
     int ep_data;
     int do_reset;
+    int keys_enabled;   /* create the express-key/pen-button keyboard device */
 
     uint8_t ms_report[64];
     int ms_len;

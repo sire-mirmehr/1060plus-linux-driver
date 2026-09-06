@@ -15,6 +15,7 @@ void t501_config_defaults(t501_config *cfg)
     cfg->if_ctrl = 1;
     cfg->ep_data = 0x85;
     cfg->do_reset = 0;
+    cfg->keys_enabled = 1;
 
     static const uint8_t ms[8] = {0x08, 0x03, 0x00, 0xFF, 0xF0, 0x00, 0xFF, 0xF0};
     memcpy(cfg->ms_report, ms, sizeof(ms));
@@ -136,6 +137,7 @@ int t501_config_load(t501_config *cfg, const char *path)
             else if (!strcmp(key, "ctrl_interface")) cfg->if_ctrl = (int)strtol(val, NULL, 0);
             else if (!strcmp(key, "endpoint")) cfg->ep_data = (int)strtol(val, NULL, 0);
             else if (!strcmp(key, "usb_reset")) cfg->do_reset = (int)strtol(val, NULL, 0);
+            else if (!strcmp(key, "keys_enabled")) cfg->keys_enabled = (int)strtol(val, NULL, 0);
         } else if (!strcmp(section, "mode_switch")) {
             if (!strcmp(key, "report")) set_hex_report(cfg, val);
             else if (!strcmp(key, "wvalue")) cfg->ms_wvalue = (int)strtol(val, NULL, 0);

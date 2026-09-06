@@ -174,14 +174,55 @@ reported by the user — next session starts there.** Possible follow-ups if
 something's off: [7]/[8] tilt?, smoothing/pressure tuning, key physical order
 verification (keys 7-12 bits are lower-confidence), pen-button mapping.
 
+### Session 2 final — KEYBOARD + TOUCH FIXES + MONITOR MAPPING: ALL VERIFIED WORKING (2026-09-06)
+
+**Live test round 1 surfaced 3 problems, all fixed this session:**
+1. **Tiny dot on express-key presses**: during key presses the device streams
+   packets with status=0a (hover) but pressure wobbling to ~1591 (149 below
+   base) → old code made pressure>0 mean touch → false pen taps. FIX: touch now
+   requires status==T501_STAT_TOUCH (0x05) AND pressure>0; deadzone 60→200 in
+   t501.ini as a second net.
+2. **User's physical keyboard died** while t501d ran (nothing typable, no
+   shortcuts; recovered after tablet unplug): the virtual keys device left
+   STUCK KEYS when the daemon crashed with `read error: protocol error`
+   (EPROTO from USBDEVFS_BULK) and exited without releasing held keys.
+   FIXES: (a) `keys_enabled=0` in t501.ini — keys device not created at all
+   for now (user said tablet keys don't matter yet); (b) release_all_keys()
+   called on every exit path; (c) read errors retry 5x (200 ms apart) before
+   giving up; (d) giving up still goes through the full release path.
+3. **Tablet covered both monitors**: Hyprland (NEW Lua config era) maps
+   devices by SANITIZED name; `hyprctl devices` showed the tablet as
+   `sz-ping-it-inc.--[t501]-driver-inside-tablet` (kernel node; our virtual
+   pen appears as **`t501-tablet-pen`**). `hyprctl keyword` is REMOVED in this
+   Hyprland ("use eval" — not needed). Device config applies when the device
+   is CREATED → after editing config, reload Hyprland THEN (re)start t501d.
+   User's working hyprland.lua:
+   ```lua
+   hl.device({ name = "t501-tablet-pen", output = "HDMI-A-3" })
+   ```
+   (main monitor HDMI-A-3; second monitor DP-2.)
+
+**USER CONFIRMED: "works perfect" — full-surface pen + pressure drawing
+(Xournal++), physical keyboard unaffected, mapped to the main monitor.**
+
+End-of-session state: t501d reads /etc/t501.ini? (user runs `sudo ./t501d
+t501.ini` from the project dir). Express keys remain DISABLED and their
+phys→bit map still needs confirmation for keys 7-12. Repo committed
+(c0b106b) + this session's fixes pending commit.
+
 ## Resume point (next steps, ordered)
-1. ~~FIX capture --reset~~ DONE (re-claim after reset). Reset+switch test done:
-   mode switch is a no-op for data; 0x85 permanently silent. Driver now reads
-   0x83 id-6 directly (rewritten this session).
-2. ~~Rewrite driver~~ DONE (see "Session 2 continued"). `make test` passes.
-3. **LIVE TEST: `sudo ./t501d t501.ini`, draw, report results.** Then evtest
-   verification, Krita drawing, smoothing/pressure tuning, key remapping.
-4. If drawing misbehaves: investigate [7]/[8] (tilt?), record-2 fields.
+1. ~~LIVE TEST~~ DONE — "works perfect" (pen, pressure, keyboard safe, monitor
+   mapping via hyprland.lua hl.device name "t501-tablet-pen" → HDMI-A-3).
+2. Optional polish when desired:
+   - re-enable express keys (keys_enabled=1) after confirming the phys→bit
+     table with a clean key-only capture (keys 7-12 bits lower confidence);
+     decide sane default actions per physical key.
+   - decide what pen buttons should do (currently stylus1/stylus2 in-app).
+   - map the kernel node (sz-ping-it-inc.--[t501]-driver-inside-tablet) in
+     hyprland.lua too so even driverless use lands on the right monitor.
+   - tune smoothing/pressure gamma to taste; crop active area if wanted.
+   - install as systemd service (install.sh) once settings settle.
+3. If drawing misbehaves: investigate [7]/[8] (tilt?), record-2 fields.
 
 ## Historical status (end of 2026-09-06 session 1)
 

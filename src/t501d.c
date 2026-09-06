@@ -60,6 +60,8 @@ static int resolve_combo(const char *spec, keycombo *kc)
 
 static void press_combo(int fd, keycombo *kc, int down)
 {
+    if (fd < 0)
+        return;
     int emitted = 0;
     for (int i = 0; i < kc->n_codes; i++) {
         int c = kc->codes[i];
@@ -74,6 +76,29 @@ static void press_combo(int fd, keycombo *kc, int down)
     }
     if (emitted)
         t501_uinput_syn(fd);
+}
+
+/* release every key we may have pressed, so the daemon can never leave the
+ * user's keyboard with stuck modifiers (this killed the keyboard once) */
+static void release_all_keys(int fd)
+{
+    if (fd < 0)
+        return;
+    for (int i = 0; i < T501_MAX_KEYMAP; i++) {
+        for (int j = 0; j < g_keymap[i].n_codes; j++) {
+            int c = g_keymap[i].codes[j];
+            if (c != -2)
+                t501_uinput_key(fd, c, 0);
+        }
+    }
+    for (int i = 0; i < 2; i++) {
+        for (int j = 0; j < g_penmap[i].n_codes; j++) {
+            int c = g_penmap[i].codes[j];
+            if (c != -2)
+                t501_uinput_key(fd, c, 0);
+        }
+    }
+    t501_uinput_syn(fd);
 }
 
 static void build_maps(const t501_config *cfg)
@@ -187,16 +212,21 @@ static int run(const t501_config *cfg)
         rebind_all(ifsysfs, nifs);
         return 1;
     }
-    int keys_fd = t501_uinput_create_keys(cfg);
-    if (keys_fd < 0) {
-        fprintf(stderr, "t501d: cannot create uinput keys: %s\n", strerror(errno));
-        ioctl(pen_fd, UI_DEV_DESTROY);
-        close(pen_fd);
-        t501_release_interface(fd, cfg->if_data);
-        t501_release_interface(fd, cfg->if_ctrl);
-        close(fd);
-        rebind_all(ifsysfs, nifs);
-        return 1;
+    int keys_fd = -1;
+    if (cfg->keys_enabled) {
+        keys_fd = t501_uinput_create_keys(cfg);
+        if (keys_fd < 0) {
+            fprintf(stderr, "t501d: cannot create uinput keys: %s\n", strerror(errno));
+            ioctl(pen_fd, UI_DEV_DESTROY);
+            close(pen_fd);
+            t501_release_interface(fd, cfg->if_data);
+            t501_release_interface(fd, cfg->if_ctrl);
+            close(fd);
+            rebind_all(ifsysfs, nifs);
+            return 1;
+        }
+    } else {
+        printf("t501d: express-key device disabled (keys_enabled=0)\n");
     }
     printf("t501d: virtual devices created, running\n");
 
@@ -212,12 +242,19 @@ static int run(const t501_config *cfg)
     const double alpha = cfg->smoothing;
 
     uint8_t buf[64];
+    int consec_errs = 0;
     while (!g_stop) {
         int r = t501_read_packet(fd, cfg->ep_data, buf, 64, 25);
         if (r < 0) {
-            fprintf(stderr, "t501d: read error: %s\n", strerror(errno));
-            break;
+            fprintf(stderr, "t501d: read error (%s), retrying\n", strerror(errno));
+            if (++consec_errs >= 5) {
+                fprintf(stderr, "t501d: giving up after repeated read errors\n");
+                break;
+            }
+            usleep(200000);
+            continue;
         }
+        consec_errs = 0;
         double tnow = now_ms();
 
         if (r == 0) {
@@ -290,7 +327,9 @@ static int run(const t501_config *cfg)
             pen_state = 1;
             last_px = -1;
         }
-        int touch = p > 0;
+        // touch requires the device's own status byte (05 = touching);
+        // pressure alone wobbles below the base while hovering/key-pressing
+        int touch = (pkt.status == T501_STAT_TOUCH) && p > 0;
         if (touch != touch_state) {
             t501_uinput_key(pen_fd, BTN_TOUCH, touch);
             touch_state = touch;
@@ -306,11 +345,14 @@ static int run(const t501_config *cfg)
 
     if (pen_state)
         pen_release(pen_fd, &touch_state);
+    release_all_keys(keys_fd);
 
+    if (keys_fd >= 0) {
+        ioctl(keys_fd, UI_DEV_DESTROY);
+        close(keys_fd);
+    }
     ioctl(pen_fd, UI_DEV_DESTROY);
-    ioctl(keys_fd, UI_DEV_DESTROY);
     close(pen_fd);
-    close(keys_fd);
     t501_release_interface(fd, cfg->if_data);
     t501_release_interface(fd, cfg->if_ctrl);
     close(fd);
