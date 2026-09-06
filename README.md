@@ -80,6 +80,8 @@ tablet.
 ## Build & run
 
 ```
+git clone https://github.com/ZeroTraceAmir/1060plus-linux-driver.git
+cd 1060plus-linux-driver
 make            # builds t501d, t501-capture, t501-test, t501-emit-test
 make test       # parser unit tests (should print: all parse tests passed)
 sudo ./t501d t501.ini

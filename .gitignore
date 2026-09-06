@@ -23,6 +23,10 @@ analysis/mac/
 *.csv
 capture.csv
 
+# local development docs (not for the public repo)
+NOTES.md
+SETUP.md
+
 # editor/os noise
 *.swp
 *~
