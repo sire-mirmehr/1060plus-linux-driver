@@ -30,6 +30,9 @@ tablet.
 > absolute-pointer tablets (GNOME, KDE, sway, …) should see the device.
 > Monitor mapping instructions in this README are Hyprland-specific.
 
+> **Vibecoded**
+> This project was vibecoded using **opencode** + **GLM 5.3 Flash**.
+
 ## How it works
 
 1. **Find** the tablet on USB by ID (`08f2:6811`).
